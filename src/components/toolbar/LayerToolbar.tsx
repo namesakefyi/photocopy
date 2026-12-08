@@ -4,23 +4,34 @@ import {
   DialogTrigger,
   Group,
   Separator,
+  ToggleButtonGroup,
   Toolbar,
 } from "react-aria-components";
 import { createPortal } from "react-dom";
 import { MAX_BRUSH, MIN_BRUSH } from "../../core/editor";
 import { SHORTCUTS } from "../../core/shortcuts";
+import { FONT_WEIGHTS, MAX_FONT_SIZE, MIN_FONT_SIZE } from "../../core/text";
+import type { TextAlign } from "../../core/types";
 import { useEditor } from "../../hooks/editor/useEditor";
 import { useEventListener } from "../../hooks/useEventListener";
 import { Button, Chevron } from "../ui/Button";
 import {
+  AlignCenterIcon,
+  AlignLeftIcon,
+  AlignRightIcon,
   BringForwardIcon,
   EraserIcon,
+  FitTextIcon,
   FlipHorizontalIcon,
   FlipVerticalIcon,
+  HighlightIcon,
   SendBackIcon,
   TrashIcon,
+  WrapTextIcon,
 } from "../ui/icons";
+import { NumberField } from "../ui/NumberField";
 import { Popover } from "../ui/Popover";
+import { Select } from "../ui/Select";
 import { Slider } from "../ui/Slider";
 import { ToolButton, ToolToggleButton } from "../ui/ToolButton";
 import styles from "./LayerToolbar.module.css";
@@ -37,76 +48,123 @@ export const LayerToolbar = memo(function LayerToolbar() {
   const {
     dispatch,
     selectedId,
-    tool,
-    brushSize,
-    canEditMask,
-    canRemoveBackground,
-    canCrop,
     canBringForward,
     canSendBack,
+    isText,
+    fontSize,
+    fontWeight,
+    isItalic,
+    isHighlighted,
+    textAlign,
+    textWraps,
   } = editor;
   if (selectedId === null) return null;
-  const isRefining = tool !== "move";
 
   return (
     <div className={styles.scroll} onWheel={scrollSideways}>
-      <Toolbar aria-label="Layer" className={styles.actions}>
-        <Group className={styles.group} aria-label="Cut out">
-          <Button
-            variant="toolbar"
-            isDisabled={!canRemoveBackground}
-            onPress={() => editor.removeBackground(selectedId)}
-          >
-            Remove Background
-          </Button>
-          <Button
-            variant="toolbar"
-            isDisabled={!canCrop}
-            onPress={() => editor.cropToVisible(selectedId)}
-          >
-            Shrink to Fit
-          </Button>
-        </Group>
-        <Separator className={styles.separator} orientation="vertical" />
-        <Group className={styles.group} aria-label="Mask">
-          <ToolToggleButton
-            label="Mask"
-            shortcut={SHORTCUTS.erase}
-            hasText
-            isDisabled={!canEditMask}
-            isSelected={isRefining}
-            onChange={(isRefining) =>
-              dispatch({
-                type: "setTool",
-                tool: isRefining ? "erase" : "move",
-              })
-            }
-          >
-            Mask
-          </ToolToggleButton>
-          {isRefining && (
-            <>
+      <Toolbar
+        aria-label="Layer"
+        className={styles.actions}
+        // Its controls style the words being typed without closing the field.
+        data-text-tools
+      >
+        {isText ? (
+          <Group className={styles.sections} aria-label="Text">
+            <div className={styles.group}>
+              <div className={styles.fontSize}>
+                <NumberField
+                  aria-label="Font size (px)"
+                  prefix="T"
+                  minValue={MIN_FONT_SIZE}
+                  maxValue={MAX_FONT_SIZE}
+                  formatOptions={{ useGrouping: false }}
+                  value={fontSize ?? MIN_FONT_SIZE}
+                  onChange={(size) => {
+                    if (Number.isFinite(size)) {
+                      editor.updateText(selectedId, { fontSize: size });
+                    }
+                  }}
+                />
+              </div>
+              <div className={styles.fontWeight}>
+                <Select
+                  variant="compact"
+                  label="Font weight"
+                  items={FONT_WEIGHTS}
+                  selectedKey={String(fontWeight ?? 400)}
+                  onSelectionChange={(weight) =>
+                    editor.formatText(selectedId, {
+                      fontWeight: Number(weight),
+                    })
+                  }
+                  textOf={(option) => option.name}
+                />
+              </div>
+            </div>
+            <Group className={styles.group} aria-label="Style">
               <ToolToggleButton
-                label="Erase"
-                shortcut={SHORTCUTS.restore}
-                isSelected={tool === "restore"}
-                onChange={(isErasing) =>
-                  dispatch({
-                    type: "setTool",
-                    tool: isErasing ? "restore" : "erase",
-                  })
+                label="Italic"
+                isSelected={isItalic}
+                onChange={(italic) => editor.formatText(selectedId, { italic })}
+              >
+                <span className={styles.italic} aria-hidden="true">
+                  I
+                </span>
+              </ToolToggleButton>
+              <ToolToggleButton
+                label="Highlight"
+                isSelected={isHighlighted}
+                onChange={(highlight) =>
+                  editor.formatText(selectedId, { highlight })
                 }
               >
-                <EraserIcon />
+                <HighlightIcon />
               </ToolToggleButton>
-              <BrushSizeMenu
-                size={brushSize}
-                onChange={(size) => dispatch({ type: "setBrushSize", size })}
-                onShowOnCanvas={editor.showBrushSize}
-              />
-            </>
-          )}
-        </Group>
+            </Group>
+            <ToggleButtonGroup
+              aria-label="Text box"
+              className={styles.group}
+              selectionMode="single"
+              disallowEmptySelection
+              selectedKeys={[textWraps ? "wrap" : "fit"]}
+              onSelectionChange={(keys) => {
+                const [mode] = [...keys];
+                if (mode)
+                  editor.updateText(selectedId, { wrap: mode === "wrap" });
+              }}
+            >
+              <ToolToggleButton id="fit" label="Fit to Text">
+                <FitTextIcon />
+              </ToolToggleButton>
+              <ToolToggleButton id="wrap" label="Wrap Text">
+                <WrapTextIcon />
+              </ToolToggleButton>
+            </ToggleButtonGroup>
+            <ToggleButtonGroup
+              aria-label="Alignment"
+              className={styles.group}
+              selectionMode="single"
+              disallowEmptySelection
+              selectedKeys={[textAlign ?? "left"]}
+              onSelectionChange={(keys) => {
+                const [align] = [...keys] as TextAlign[];
+                if (align) editor.updateText(selectedId, { align });
+              }}
+            >
+              <ToolToggleButton id="left" label="Align Left">
+                <AlignLeftIcon />
+              </ToolToggleButton>
+              <ToolToggleButton id="center" label="Align Center">
+                <AlignCenterIcon />
+              </ToolToggleButton>
+              <ToolToggleButton id="right" label="Align Right">
+                <AlignRightIcon />
+              </ToolToggleButton>
+            </ToggleButtonGroup>
+          </Group>
+        ) : (
+          <PhotoActions />
+        )}
         <Separator className={styles.separator} orientation="vertical" />
         <Group className={styles.group} aria-label="Flip">
           <ToolButton
@@ -153,6 +211,83 @@ export const LayerToolbar = memo(function LayerToolbar() {
     </div>
   );
 });
+
+/** A photo's cut out and mask actions. */
+function PhotoActions() {
+  const editor = useEditor();
+  const {
+    dispatch,
+    selectedId,
+    tool,
+    brushSize,
+    canEditMask,
+    canRemoveBackground,
+    canCrop,
+  } = editor;
+  if (selectedId === null) return null;
+  const isRefining = tool !== "move";
+
+  return (
+    <>
+      <Group className={styles.group} aria-label="Cut out">
+        <Button
+          variant="toolbar"
+          isDisabled={!canRemoveBackground}
+          onPress={() => editor.removeBackground(selectedId)}
+        >
+          Remove Background
+        </Button>
+        <Button
+          variant="toolbar"
+          isDisabled={!canCrop}
+          onPress={() => editor.cropToVisible(selectedId)}
+        >
+          Shrink to Fit
+        </Button>
+      </Group>
+      <Separator className={styles.separator} orientation="vertical" />
+      <Group className={styles.group} aria-label="Mask">
+        <ToolToggleButton
+          label="Mask"
+          shortcut={SHORTCUTS.erase}
+          hasText
+          isDisabled={!canEditMask}
+          isSelected={isRefining}
+          onChange={(isRefining) =>
+            dispatch({
+              type: "setTool",
+              tool: isRefining ? "erase" : "move",
+            })
+          }
+        >
+          Mask
+        </ToolToggleButton>
+        {isRefining && (
+          <>
+            <ToolToggleButton
+              label="Erase"
+              shortcut={SHORTCUTS.restore}
+              isSelected={tool === "restore"}
+              onChange={(isErasing) =>
+                dispatch({
+                  type: "setTool",
+                  tool: isErasing ? "restore" : "erase",
+                })
+              }
+            >
+              <EraserIcon />
+            </ToolToggleButton>
+            <BrushSizeMenu
+              size={brushSize}
+              onChange={(size) => dispatch({ type: "setBrushSize", size })}
+              onShowOnCanvas={editor.showBrushSize}
+            />
+          </>
+        )}
+      </Group>
+    </>
+  );
+}
 
 interface BrushSizeMenuProps {
   /** The brush's diameter in screen pixels. */

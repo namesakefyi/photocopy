@@ -13,6 +13,41 @@ export function nextRevision() {
   return lastRevision;
 }
 
+/** A new layer's defaults: its own id, upright, unflipped, shown, at full size. */
+export function baseLayer(
+  fields: Pick<
+    Layer,
+    "name" | "width" | "height" | "source" | "x" | "y" | "scale"
+  > &
+    Partial<Layer>,
+): Layer {
+  const { width, height } = fields;
+  return {
+    id: crypto.randomUUID(),
+    mask: createCanvas({ width, height }),
+    backgroundRemoved: false,
+    crop: null,
+    composed: createCanvas({ width, height }),
+    rotation: 0,
+    flipX: false,
+    flipY: false,
+    visible: true,
+    revision: nextRevision(),
+    ...fields,
+  };
+}
+
+/** Where the layer's center lands after moving by an offset in its own flipped, scaled, rotated space. */
+export function shiftInLayerSpace(layer: Layer, dx: number, dy: number) {
+  const localX = dx * layer.scale * (layer.flipX ? -1 : 1);
+  const localY = dy * layer.scale * (layer.flipY ? -1 : 1);
+  const angle = (layer.rotation * Math.PI) / 180;
+  return {
+    x: layer.x + localX * Math.cos(angle) - localY * Math.sin(angle),
+    y: layer.y + localX * Math.sin(angle) + localY * Math.cos(angle),
+  };
+}
+
 export async function loadPhoto(
   file: File,
   placement: { x: number; y: number; maxWidth: number; maxHeight: number },
@@ -29,16 +64,11 @@ export async function loadPhoto(
   context2d(source).drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
 
-  const layer: Layer = {
-    id: crypto.randomUUID(),
+  const layer = baseLayer({
     name: file.name.replace(/\.[^.]+$/, ""),
     width,
     height,
     source,
-    mask: createCanvas({ width, height }),
-    backgroundRemoved: false,
-    crop: null,
-    composed: createCanvas({ width, height }),
     x: placement.x,
     y: placement.y,
     scale: Math.min(
@@ -46,13 +76,8 @@ export async function loadPhoto(
       placement.maxHeight / height,
       4,
     ),
-    rotation: 0,
-    flipX: false,
-    flipY: false,
-    visible: true,
     credit,
-    revision: nextRevision(),
-  };
+  });
   setMask(layer, null);
   return layer;
 }
@@ -166,21 +191,15 @@ export function cropToVisible(layer: Layer): Layer | null {
   const bounds = croppableBounds(layer);
   if (!bounds) return null;
 
-  // Moves the center to the kept area's middle, through flip, scale and rotation.
-  const localX =
-    (bounds.x + bounds.width / 2 - layer.width / 2) *
-    layer.scale *
-    (layer.flipX ? -1 : 1);
-  const localY =
-    (bounds.y + bounds.height / 2 - layer.height / 2) *
-    layer.scale *
-    (layer.flipY ? -1 : 1);
-  const angle = (layer.rotation * Math.PI) / 180;
-  const cropped = cropLayerCanvases(layer, bounds);
+  // Moves the center to the kept area's middle.
+  const center = shiftInLayerSpace(
+    layer,
+    bounds.x + bounds.width / 2 - layer.width / 2,
+    bounds.y + bounds.height / 2 - layer.height / 2,
+  );
   return {
-    ...cropped,
-    x: layer.x + localX * Math.cos(angle) - localY * Math.sin(angle),
-    y: layer.y + localX * Math.sin(angle) + localY * Math.cos(angle),
+    ...cropLayerCanvases(layer, bounds),
+    ...center,
     revision: nextRevision(),
   };
 }

@@ -73,7 +73,7 @@ export function useLayerClipboard({
         setError(null);
         // Stored before the layer exists, so autosave never sees it unsaved.
         try {
-          await saveSource(layer);
+          if (!layer.text) await saveSource(layer);
         } catch (cause) {
           console.warn("Couldn’t save photo locally", cause);
           if (isQuotaError(cause)) setError(QUOTA_MESSAGE);

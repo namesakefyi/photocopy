@@ -43,13 +43,6 @@ export function FileMenu({ className }: FileMenuProps) {
               </MenuItem>
             </MenuSection>
             <MenuSeparator />
-            <MenuSection aria-label="Add images">
-              <MenuItem onAction={editor.openUpload}>Upload Image…</MenuItem>
-              <MenuItem onAction={editor.openSearch}>
-                Search for Images…
-              </MenuItem>
-            </MenuSection>
-            <MenuSeparator />
             <MenuItem id="export" textValue="Export…" onAction={editor.export}>
               <Text slot="label">Export…</Text>
               <Keyboard>{SHORTCUTS.export}</Keyboard>

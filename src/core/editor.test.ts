@@ -28,6 +28,41 @@ describe("editorReducer", () => {
     expect(next).toMatchObject({ tool: "move" });
   });
 
+  it("deletes a layer by id, keeping another selection", () => {
+    const state = editorReducer(
+      { ...withLayers("a", "b"), selectedId: "b" },
+      { type: "deleteLayer", id: "a" },
+    );
+    expect(state.layers.map((l) => l.id)).toEqual(["b"]);
+    expect(state.selectedId).toBe("b");
+    const cleared = editorReducer(state, { type: "deleteLayer", id: "b" });
+    expect(cleared.selectedId).toBeNull();
+  });
+
+  it("keeps mask tools and cutouts away from text layers", () => {
+    const text = {
+      ...layer("t"),
+      text: {
+        runs: [
+          { text: "Hi", fontWeight: 400, italic: false, highlight: false },
+        ],
+        fontSize: 40,
+        align: "left",
+        wrap: false,
+      },
+    } as Layer;
+    const state = {
+      ...initialEditorState(DEFAULT_THEME),
+      layers: [text],
+      selectedId: "t",
+    };
+    expect(selectionState(state, {})).toMatchObject({
+      isText: true,
+      canEditMask: false,
+      canRemoveBackground: false,
+    });
+  });
+
   it("selects the last of the added layers", () => {
     const state = editorReducer(withLayers("a"), {
       type: "addLayers",

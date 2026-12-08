@@ -8,7 +8,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { EditorAction } from "../../core/editor";
-import type { Credit, Tool } from "../../core/types";
+import type { RunStyle } from "../../core/richText";
+import type { Credit, TextAlign, TextChanges, Tool } from "../../core/types";
 import type { ValueStore } from "../../core/valueStore";
 import type { ZoomAction } from "../../core/zoom";
 
@@ -20,6 +21,18 @@ export interface EditorStatus {
   selectedId: string | null;
   tool: Tool;
   brushSize: number;
+  /** The selected layer is text, with no mask or cutout. */
+  isText: boolean;
+  /** The selected text layer's size, or null. */
+  fontSize: number | null;
+  fontWeight: number | null;
+  isItalic: boolean;
+  isHighlighted: boolean;
+  textAlign: TextAlign | null;
+  /** Whether the selected text wraps in a set width, rather than fitting its text. */
+  textWraps: boolean;
+  /** Which text layer is being typed into on the canvas. */
+  editingTextId: string | null;
   canEditMask: boolean;
   canRemoveBackground: boolean;
   canCrop: boolean;
@@ -37,6 +50,17 @@ export interface EditorCommands {
   addFiles: (files: File[], credit?: Credit) => Promise<void>;
   removeBackground: (layerId: string) => void;
   cropToVisible: (layerId: string) => void;
+  addText: () => void;
+  /** Whether the layer was redrawn; false when its font couldn't load. */
+  updateText: (layerId: string, changes: TextChanges) => Promise<boolean>;
+  /** Weight, slant or highlight: for the selected words while typing, or else all of the text. */
+  formatText: (layerId: string, style: Partial<RunStyle>) => void;
+  /** Opens the selected text layer (or none, with null) for typing on the canvas. */
+  editText: (layerId: string | null) => void;
+  /** The open text field takes weight and slant changes for its selection. */
+  registerTextFormatter: (formatter: TextFormatter | null) => void;
+  /** The open text field's selection style, for the toolbar to show. */
+  reportTextStyle: (style: RunStyle | null) => void;
   showBrushSize: () => void;
   zoom: (action: ZoomAction) => void;
   reportZoom: (scale: number) => void;
@@ -45,6 +69,8 @@ export interface EditorCommands {
   export: () => void;
   status: ValueStore<EditorStatus>;
 }
+
+export type TextFormatter = (changes: Partial<RunStyle>) => void;
 
 export const EditorContext = createContext<EditorCommands | null>(null);
 
@@ -58,6 +84,14 @@ const STATUS_KEYS: (keyof EditorStatus)[] = [
   "selectedId",
   "tool",
   "brushSize",
+  "isText",
+  "fontSize",
+  "fontWeight",
+  "isItalic",
+  "isHighlighted",
+  "textAlign",
+  "textWraps",
+  "editingTextId",
   "canEditMask",
   "canRemoveBackground",
   "canCrop",

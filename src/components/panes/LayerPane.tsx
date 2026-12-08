@@ -8,7 +8,7 @@ import { cx } from "../ui/cx";
 import { GridList, GridListDragHandle, GridListItem } from "../ui/GridList";
 import { EyeClosedIcon, EyeIcon, PlusIcon } from "../ui/icons";
 import inputStyles from "../ui/input.module.css";
-import { Menu, MenuItem } from "../ui/Menu";
+import { Menu, MenuItem, MenuSeparator } from "../ui/Menu";
 import { Popover } from "../ui/Popover";
 import styles from "./LayerPane.module.css";
 import { Section, SectionBody, SectionHeader } from "./shared/Section";
@@ -53,6 +53,8 @@ export const LayerPane = memo(function LayerPane({
               <MenuItem onAction={editor.openSearch}>
                 Search for Images…
               </MenuItem>
+              <MenuSeparator />
+              <MenuItem onAction={editor.addText}>Insert Text</MenuItem>
             </Menu>
           </Popover>
         </MenuTrigger>

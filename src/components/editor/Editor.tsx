@@ -30,9 +30,26 @@ import {
   QUOTA_MESSAGE,
   saveSource,
 } from "../../core/persistence";
+import {
+  plainText,
+  type RunStyle,
+  rangeStyle,
+  sameStyle,
+} from "../../core/richText";
 import { SHORTCUTS, shortcutFor } from "../../core/shortcuts";
+import {
+  changedTextStyle,
+  createTextLayer,
+  loadTextFonts,
+} from "../../core/text";
 import { saveBackground, savedBackground, themeById } from "../../core/themes";
-import type { ArtboardState, Credit, Layer, Removal } from "../../core/types";
+import type {
+  ArtboardState,
+  Credit,
+  Layer,
+  Removal,
+  TextChanges,
+} from "../../core/types";
 import { createValueStore } from "../../core/valueStore";
 import { useArtboardSync } from "../../hooks/editor/useArtboardSync";
 import { useBrushPreview } from "../../hooks/editor/useBrushPreview";
@@ -40,6 +57,7 @@ import {
   type EditorCommands,
   EditorContext,
   type EditorStatus,
+  type TextFormatter,
 } from "../../hooks/editor/useEditor";
 import { useExport } from "../../hooks/editor/useExport";
 import { useHistory } from "../../hooks/editor/useHistory";
@@ -121,6 +139,13 @@ export function Editor({ ref }: EditorProps) {
   const listedLayers = isRestored ? layers : (summary?.layers ?? []);
   const canExport = listedLayers.some((layer) => layer.visible);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [typingStyle, setTypingStyle] = useState<RunStyle | null>(null);
+  // Typing ends when another layer (or none) is selected.
+  if (editingTextId !== null && editingTextId !== selectedId) {
+    setEditingTextId(null);
+  }
+  const textFormatter = useRef<TextFormatter | null>(null);
   const [isSizingBrush, showBrushSize] = useBrushPreview();
   const canvasRef = useRef<CanvasHandle>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -149,7 +174,8 @@ export function Editor({ ref }: EditorProps) {
   // Reads the selected photo's pixels, so only when its mask or crop changes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on the canvas and revision, not the layer object
   const canCropSelected = useMemo(
-    () => (selected ? croppableBounds(selected) !== null : false),
+    () =>
+      selected && !selected.text ? croppableBounds(selected) !== null : false,
     [selected?.composed, selected?.revision],
   );
   const nextStatus: EditorStatus = {
@@ -160,6 +186,8 @@ export function Editor({ ref }: EditorProps) {
     selectedId,
     tool,
     brushSize: state.brushSize,
+    ...textStatus(selected, editingTextId ? typingStyle : null),
+    editingTextId,
     ...selection,
     canCrop: canCropSelected && removal === undefined,
   };
@@ -236,6 +264,29 @@ export function Editor({ ref }: EditorProps) {
   const commands = useMemo<EditorCommands>(() => {
     const find = (id: string) =>
       latestLayers.current.find((layer) => layer.id === id);
+    async function updateText(layerId: string, requested: TextChanges) {
+      const layer = find(layerId);
+      if (!layer?.text) return false;
+      // A box that starts wrapping fits on the canvas, wherever its text reached.
+      const fullWidth = artboard.width / layer.scale;
+      const isTooWide =
+        requested.wrap &&
+        !layer.text.wrap &&
+        requested.width === undefined &&
+        layer.width > fullWidth;
+      const changes = isTooWide
+        ? { ...requested, width: fullWidth, x: artboard.width / 2 }
+        : requested;
+      try {
+        await loadTextFonts(changedTextStyle(layer.text, changes).runs);
+      } catch (cause) {
+        console.warn("Couldn’t load the text font", cause);
+        setError("Couldn’t load that font style. Try again.");
+        return false;
+      }
+      dispatch({ type: "updateText", id: layerId, changes });
+      return true;
+    }
     return {
       dispatch,
       undo,
@@ -256,6 +307,32 @@ export function Editor({ ref }: EditorProps) {
         const cropped = layer && cropToVisible(layer);
         if (cropped) dispatch({ type: "replaceLayer", layer: cropped });
       },
+      async addText() {
+        setError(null);
+        try {
+          const layer = await createTextLayer(artboard);
+          dispatch({ type: "addLayers", layers: [layer] });
+          setEditingTextId(layer.id);
+        } catch (cause) {
+          console.warn("Couldn’t load the text font", cause);
+          setError("Couldn’t load the font for text. Try again.");
+        }
+      },
+      updateText,
+      formatText(layerId, style) {
+        // While typing, the style goes to the selected words.
+        if (textFormatter.current) textFormatter.current(style);
+        else updateText(layerId, style);
+      },
+      editText: setEditingTextId,
+      registerTextFormatter(formatter) {
+        textFormatter.current = formatter;
+      },
+      reportTextStyle(style) {
+        setTypingStyle((shown) =>
+          style && shown && sameStyle(style, shown) ? shown : style,
+        );
+      },
       showBrushSize,
       zoom: (action) => canvasRef.current?.zoom(action),
       reportZoom: setViewScale,
@@ -271,6 +348,7 @@ export function Editor({ ref }: EditorProps) {
     redo,
     clipboard,
     addFiles,
+    artboard,
     workspace.startBackgroundRemoval,
     showBrushSize,
     setViewScale,
@@ -349,6 +427,8 @@ export function Editor({ ref }: EditorProps) {
         return redo();
       case "export":
         return commands.export();
+      case "text":
+        return commands.addText();
       case "zoomIn":
       case "zoomOut":
       case "zoomActual":
@@ -412,6 +492,7 @@ export function Editor({ ref }: EditorProps) {
             preview={preview}
             canvasFill={background.color}
             isEmpty={isRestored && layers.length === 0}
+            editingTextId={editingTextId}
             ref={canvasRef}
           />
           <p className={styles.toast} role="status">
@@ -450,6 +531,30 @@ function SidebarToggle() {
       <SidebarIcon />
     </ToolToggleButton>
   );
+}
+
+/** The toolbar's weight and slant: the typing selection's, or else the whole text's. */
+function textStatus(layer: Layer | null, typing: RunStyle | null) {
+  const text = layer?.text;
+  if (!text) {
+    return {
+      fontSize: null,
+      fontWeight: null,
+      isItalic: false,
+      isHighlighted: false,
+      textAlign: null,
+      textWraps: false,
+    };
+  }
+  const style = typing ?? rangeStyle(text.runs, 0, plainText(text.runs).length);
+  return {
+    fontSize: text.fontSize,
+    fontWeight: style.fontWeight,
+    isItalic: style.italic,
+    isHighlighted: style.highlight,
+    textAlign: text.align,
+    textWraps: text.wrap,
+  };
 }
 
 /** Every removal in flight, as one process: the photos' average progress. */

@@ -6,6 +6,7 @@ import {
 } from "./canvasFormat";
 import { DEFAULT_SETTINGS, type PhotocopySettings } from "./photocopy";
 import type { ShortcutCommand } from "./shortcuts";
+import { updateTextLayer } from "./text";
 import type { Theme } from "./themes";
 import type {
   ArtboardState,
@@ -13,6 +14,7 @@ import type {
   Layer,
   LayerChanges,
   Removal,
+  TextChanges,
   Tool,
 } from "./types";
 
@@ -35,8 +37,11 @@ export type EditorAction =
   | { type: "addLayers"; layers: Layer[] }
   | { type: "updateLayer"; id: string; changes: LayerChanges }
   | { type: "replaceLayer"; layer: Layer }
+  /** Its fonts must be loaded. */
+  | { type: "updateText"; id: string; changes: TextChanges }
   | { type: "reorderLayers"; ids: string[] }
   | { type: "deleteSelected" }
+  | { type: "deleteLayer"; id: string }
   | { type: "moveSelected"; direction: 1 | -1 }
   | { type: "flipSelected"; axis: "flipX" | "flipY" }
   | { type: "setTool"; tool: Tool }
@@ -104,6 +109,11 @@ export function editorReducer(
       }));
     case "replaceLayer":
       return mapLayer(state, action.layer.id, () => action.layer);
+    // From the layer as it is now, so updates arriving together all apply.
+    case "updateText":
+      return mapLayer(state, action.id, (layer) =>
+        updateTextLayer(layer, action.changes),
+      );
     case "reorderLayers": {
       const byId = new Map(state.layers.map((layer) => [layer.id, layer]));
       const layers = action.ids.flatMap((id) => byId.get(id) ?? []);
@@ -116,6 +126,14 @@ export function editorReducer(
           layers: state.layers.filter((layer) => layer.id !== state.selectedId),
         },
         null,
+      );
+    case "deleteLayer":
+      return select(
+        {
+          ...state,
+          layers: state.layers.filter((layer) => layer.id !== action.id),
+        },
+        state.selectedId === action.id ? null : state.selectedId,
       );
     case "moveSelected": {
       const index = state.layers.findIndex(
@@ -194,11 +212,13 @@ export function selectionState(
   const index = layers.findIndex((layer) => layer.id === selectedId);
   const selected = layers[index] ?? null;
   const removal = selected ? removals[selected.id] : undefined;
+  const isText = selected?.text !== undefined;
   // Background removal replaces the mask, so mask edits wait for it.
-  const canEditMask = selected !== null && removal === undefined;
+  const canEditMask = selected !== null && !isText && removal === undefined;
   return {
     selected,
     removal,
+    isText,
     canEditMask,
     canRemoveBackground: canEditMask && !selected.backgroundRemoved,
     canBringForward: selected !== null && index < layers.length - 1,

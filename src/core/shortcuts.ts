@@ -14,6 +14,7 @@ export const SHORTCUTS = {
   // The "erase" tool masks the photo away (Mask); "restore" paints it back (Erase).
   erase: "M",
   restore: "E",
+  text: "T",
   brushLarger: "]",
   brushSmaller: "[",
   delete: "⌫",
@@ -52,6 +53,7 @@ const PLAIN_KEYS: Record<string, ShortcutCommand> = {
   backspace: "delete",
   m: "erase",
   e: "restore",
+  t: "text",
   escape: "escape",
 };
 

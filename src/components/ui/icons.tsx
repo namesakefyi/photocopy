@@ -95,6 +95,60 @@ export function ChevronIcon({ className }: { className?: string }) {
   );
 }
 
+/** A line with arrows at both ends: the box hugs its text. */
+export function FitTextIcon() {
+  return (
+    <svg {...sharpIconProps}>
+      <path d="M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3" />
+    </svg>
+  );
+}
+
+/** A line turning down to the next: the text wraps. */
+export function WrapTextIcon() {
+  return (
+    <svg {...sharpIconProps}>
+      <path d="M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 16l-2 2 2 2M4 18h5" />
+    </svg>
+  );
+}
+
+export function AlignLeftIcon() {
+  return (
+    <svg {...sharpIconProps}>
+      <path d="M4 6h16M4 10h10M4 14h16M4 18h10" />
+    </svg>
+  );
+}
+
+export function AlignCenterIcon() {
+  return (
+    <svg {...sharpIconProps}>
+      <path d="M4 6h16M7 10h10M4 14h16M7 18h10" />
+    </svg>
+  );
+}
+
+export function AlignRightIcon() {
+  return (
+    <svg {...sharpIconProps}>
+      <path d="M4 6h16M10 10h10M4 14h16M10 18h10" />
+    </svg>
+  );
+}
+
+/** Light letters on a dark strip. */
+export function HighlightIcon() {
+  return (
+    <svg {...sharpIconProps}>
+      <path d="m9 15 8.5-8.5 3 3L12 18Z" />
+      <path d="m9 15-1 3 1 1 3-1" />
+      <path d="m8 18-2 2H3" />
+      <path d="M14 21h7" />
+    </svg>
+  );
+}
+
 export function EraserIcon() {
   return (
     <svg {...sharpIconProps}>

@@ -36,6 +36,8 @@ export interface Layer {
   flipY: boolean;
   visible: boolean;
   credit?: Credit;
+  /** Set on text layers, whose pixels are drawn from it; width is the text box's. */
+  text?: TextStyle;
   /** Bumped whenever the mask changes, so dependents re-render. */
   revision: number;
 }
@@ -54,6 +56,33 @@ export type LayerChanges = Partial<
     | "revision"
     | "backgroundRemoved"
   >
+>;
+
+/** A stretch of text in one style. */
+export interface TextRun {
+  text: string;
+  /** 400 to 700, in steps of 100. */
+  fontWeight: number;
+  italic: boolean;
+  /** White on a black marker stroke, like inverted text cut out and pasted on. */
+  highlight: boolean;
+}
+
+export interface TextStyle {
+  runs: TextRun[];
+  fontSize: number;
+  align: TextAlign;
+  /** Wraps within a set width; otherwise the box fits its text. */
+  wrap: boolean;
+}
+
+export type TextAlign = "left" | "center" | "right";
+
+/** Changes to a text layer, which draw it again. A run style given here applies to all of it. */
+export type TextChanges = Partial<
+  TextStyle &
+    Pick<TextRun, "fontWeight" | "italic" | "highlight"> &
+    Pick<Layer, "width" | "x" | "y" | "rotation">
 >;
 
 export type Tool = "move" | "erase" | "restore";
