@@ -58,7 +58,13 @@ export type LayerChanges = Partial<
 
 export type Tool = "move" | "erase" | "restore";
 
-export type CanvasPreset = "square" | "social" | "video" | "story" | "custom";
+export type CanvasPreset =
+  | "square"
+  | "portrait"
+  | "social"
+  | "video"
+  | "story"
+  | "custom";
 
 export interface CanvasFormat {
   preset: CanvasPreset;

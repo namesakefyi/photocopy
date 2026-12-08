@@ -15,6 +15,13 @@ export const MIN_CANVAS_SIZE = 100;
 export const CANVAS_PRESETS: CanvasPresetInfo[] = [
   { id: "social", name: "Social", ratio: "1.91:1", width: 1200, height: 630 },
   { id: "square", name: "Square", ratio: "1:1", width: 1080, height: 1080 },
+  {
+    id: "portrait",
+    name: "Instagram",
+    ratio: "4:5",
+    width: 1080,
+    height: 1350,
+  },
   { id: "video", name: "Video", ratio: "16:9", width: 1920, height: 1080 },
   { id: "story", name: "Stories", ratio: "9:16", width: 1080, height: 1920 },
 ];
