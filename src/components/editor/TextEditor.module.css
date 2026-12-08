@@ -1,0 +1,28 @@
+.editor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  outline: 1px dashed #888;
+  transform-origin: 0 0;
+}
+
+.field {
+  box-sizing: border-box;
+  white-space: pre;
+  cursor: text;
+  outline: none;
+
+  &[data-wrap] {
+    overflow-wrap: break-word;
+    white-space: pre-wrap;
+  }
+
+  /* Reaches into the padding like the marker on the canvas, without moving the words. */
+  [data-highlight] {
+    padding: var(--padding);
+    margin-inline: calc(var(--padding) * -1);
+    color: var(--highlight-text);
+    background: var(--highlight);
+    box-decoration-break: clone;
+  }
+}

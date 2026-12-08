@@ -4,6 +4,8 @@
   align-items: center;
   align-self: stretch;
   min-width: 0;
+  /* Room for focus rings, which the scrolling would clip. */
+  padding-inline: 4px;
   margin-inline-start: auto;
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -38,6 +40,7 @@
 }
 
 .actions > *,
+.sections > *,
 .group > * {
   flex-shrink: 0;
 }
@@ -75,4 +78,32 @@
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px #fff;
   translate: -50% -50%;
+}
+
+.fontSize {
+  display: flex;
+  width: 88px;
+
+  input {
+    height: 28px;
+  }
+}
+
+/* Toolbar controls all match the toggle buttons' height. */
+.fontWeight button {
+  height: 28px;
+  min-height: 0;
+}
+
+.italic {
+  font-family: Georgia, serif;
+  font-size: 16px;
+  font-style: italic;
+}
+
+/* Related controls sit together; each cluster stands apart. */
+.sections {
+  display: flex;
+  gap: 10px;
+  align-items: center;
 }

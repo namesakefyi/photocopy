@@ -2,6 +2,7 @@ import { DEFAULT_CANVAS } from "./canvasFormat";
 import { canvasToBlob, cropLayerCanvases, loadPhoto, setMask } from "./layers";
 import { DEFAULT_SETTINGS, type PhotocopySettings } from "./photocopy";
 import * as storage from "./storage";
+import { createTextLayer } from "./text";
 import { savedBackground, themeById } from "./themes";
 import type { ArtboardState, CanvasFormat, Layer, LayerEntry } from "./types";
 
@@ -11,7 +12,10 @@ const INDEX_KEY = "index";
 export type SavedLayer = Omit<
   Layer,
   "width" | "height" | "source" | "mask" | "composed" | "revision"
->;
+> & {
+  /** Text layers keep their box's width, which their pixels follow from. */
+  width?: number;
+};
 
 export interface SavedArtboard {
   version: 2;
@@ -69,6 +73,8 @@ export async function saveSource(layer: Layer) {
 }
 
 async function restoreLayer(saved: SavedLayer): Promise<Layer | null> {
+  // Text is drawn again from its words, so it keeps no files.
+  if (saved.text) return createTextLayer({ width: 1, height: 1 }, saved);
   const [source, mask] = await Promise.all(
     BLOB_KINDS.map((kind) =>
       storage.get<Blob>(storage.BLOB_STORE, blobKey(saved.id, kind)),
@@ -350,7 +356,7 @@ export function toEntry({ id, name, visible }: LayerEntry): LayerEntry {
 
 function toSaved(layer: Layer): SavedLayer {
   const { width, height, source, mask, composed, revision, ...saved } = layer;
-  return saved;
+  return saved.text ? { ...saved, width } : saved;
 }
 
 /** Re-encodes only the masks whose revision differs from `revisions`. */
@@ -368,7 +374,7 @@ export function saveArtboardState(
     const known = version?.current;
     if (known !== undefined && artboard.updatedAt !== known) return "stale";
     const changed = layers.filter(
-      (layer) => revisions.get(layer.id) !== layer.revision,
+      (layer) => !layer.text && revisions.get(layer.id) !== layer.revision,
     );
     await Promise.all(
       changed.map(async (layer) =>

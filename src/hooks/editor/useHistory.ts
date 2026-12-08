@@ -61,6 +61,8 @@ export function useHistory(
     }
     const state = { layers, settings, canvasFormat, background };
     for (const layer of layers) {
+      // Text layers get new canvases with each change, so never need restoring.
+      if (layer.text) continue;
       const key = maskKey(layer);
       if (!masks.current.has(key)) masks.current.set(key, captureAlpha(layer));
     }
