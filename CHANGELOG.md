@@ -4,7 +4,8 @@
 
 ### Minor Changes
 
-- [#23](https://github.com/namesakefyi/photocopy/pull/23) [`2f4e362`](https://github.com/namesakefyi/photocopy/commit/2f4e362a64865d10e3141acdf64ed535448a5266) - - Add text layers in Atkinson Hyperlegible Soft (press T)
+- [#23](https://github.com/namesakefyi/photocopy/pull/23) [`2f4e362`](https://github.com/namesakefyi/photocopy/commit/2f4e362a64865d10e3141acdf64ed535448a5266)
+  - Add text layers in Atkinson Hyperlegible Soft (press T)
   - Style selected words with weight, italic and a marker-style highlight
   - Set font size, alignment, and whether the box fits its text or wraps
   - Move image and text insertion into a new Layer menu
